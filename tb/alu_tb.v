@@ -67,7 +67,7 @@ initial begin
 	$display("Size: %d", $size(a));
 	$display("Bits: %d", $bits(a));
 	$display("MSB         = %d", alu_inst.MSB);
-	$display("LSB         = %d", alu_inst.LSB);
+	$display("LSB         = %d", 0);
 	$display("POSBITS     = %d", alu_inst.POSBITS);
 	$display("MINUS_ONE   = %b | %d", alu_inst.MINUS_ONE, alu_inst.MINUS_ONE);
 	$display("MIN_VAL     = %b | %d", alu_inst.MIN_VAL, alu_inst.MIN_VAL);

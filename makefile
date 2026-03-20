@@ -18,9 +18,9 @@ tb/%_tb.v:
 	@if test '!' -e $@; then \
 		echo "Making module $@"; \
 		touch $@; \
-		echo module "$(patsubst tb/%_tb.v,%, $@)();" >> $@; \
+		echo module "$(patsubst tb/%_tb.v,%, $@)_tb();" >> $@; \
 		echo -e "\n\n\nendmodule" >> $@; \
-		echo "test.$(patsubst tb/%_tb.v,%, $@)" >> benches.mk; \
+		echo "test.$(patsubst tb/%_tb.v,%, $@):" >> benches.mk; \
 	fi
 
 
