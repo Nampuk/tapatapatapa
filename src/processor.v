@@ -1,14 +1,14 @@
 
 module processor (
-    input  wire       clk,      // clock
-    input  wire       rst_n,    // reset_n - low to reset
+    input         clk,      // clock
+    input         rst_n,    // reset_n - low to reset
 	// memory interface
-	output wire [15:0] mem_addr,    //
-	output wire [7:0]  mem_data_in, //
-	output wire mem_is_write,       //
-	output wire mem_start,          //
-	input wire [7:0] mem_data_out,  //
-	input wire mem_busy,            //
+	output [15:0] mem_addr,    //
+	output [7:0]  mem_data_in, //
+	output        mem_is_write,//
+	output        mem_start,   //
+	input  [7:0]  mem_data_out,//
+	input         mem_busy,    //
 	// debug interface
 
 	output [3:0]  deb_flags,
@@ -23,8 +23,33 @@ module processor (
 	output [15:0] deb_re,
 	output [15:0] deb_b1,
 	output [15:0] deb_b2,
-	output [15:0] deb_pc
+	output [15:0] deb_pc,
+	//
+	output [7:0]  deb_s1,
+	output [7:0]  deb_s2,
+	output [15:0] deb_m,
+	output [7:0]  deb_m_lo,
+	output [7:0]  deb_m_hi,
+	output [7:0]  deb_w_lo,
+	output [7:0]  deb_w_hi,
+	//
+	output [7:0] deb_alpha_lo,
+	output [7:0] deb_alpha_hi,
+	output [7:0] deb_beta_lo,
+	output [7:0] deb_beta_hi,
+	output       deb_alu_inc,
+	output [2:0] deb_alu_ctl,
+	// ALU output
+	output [7:0] deb_alu_res_lo,
+	output [7:0] deb_alu_res_hi,
+	output [3:0] deb_alu_flags,
+	output       deb_inst_done,
+	output [15:0] deb_p,
+	output  [7:0] deb_rn,
+	output [15:0] deb_mn,
+	output  [3:0] deb_fn
 );
+
 
 parameter
 	WORD_WITH = 8,
@@ -85,6 +110,7 @@ wire mode_W;
 wire any_flag_matches = (flags & i_flag_mask) != 0;
 
 // Selectors
+wire [7:0] sdst;
 wire [7:0] s1;
 wire [7:0] s2;
 wire [15:0] m;
@@ -115,9 +141,9 @@ logic mem_op_start;
 wire [7:0] mem_rdata;
 
 // operation results
-wire [7:0] rnext;
+wire [7:0]  rnext;
 wire [15:0] mnext;
-wire [3:0] fnext;
+wire [3:0]  fnext;
 
 // ============================================================
 // WIRING
@@ -155,6 +181,7 @@ assign mode_JMP = i_mode_outer == 2'b11;
 assign mode_M = i_mode_inner[0];
 assign mode_W = i_mode_inner[0];
 
+assign sdst = select_gp_reg(i_dst);
 assign s1 = select_gp_reg(i_src_1);
 assign s2 = select_gp_reg(i_src_2);
 
@@ -162,22 +189,22 @@ assign m = select_mem_reg(mode_JMP ? i_dst : i_src_1); // will chose pc on any s
 assign m_lo = m[7:0];
 assign m_hi = m[15:8];
 assign w_lo = select_w_lo();
-assign w_hi = (w_lo[7] & state == STATE_EXEC) ? 8'hff : 8'd0;
+assign w_hi = w_lo[7] ? 8'hff : 8'd0;  //(w_lo[7] & state == STATE_EXEC) ? 8'hff : 8'd0;
 
-assign alpha_lo = (mode_ALU & state == STATE_EXEC) ? s1 : m_lo;
+assign alpha_lo = (state == STATE_EXEC) ? (mode_ALU | (mode_REG & ~mode_M) ? s1 : m_lo) : m_lo;
 assign alpha_hi = m_hi;
 assign beta_lo = (mode_ALU & state == STATE_EXEC) ? s2 : w_lo;
 assign beta_hi  = w_hi;
-assign alu_inc = i_alu_carry & mode_ALU & (state == STATE_EXEC);
+assign alu_inc = (i_alu_carry & mode_ALU & (state == STATE_EXEC)) | (state == STATE_FETCH_HI);
 assign alu_ctl = ((state == STATE_EXEC) & mode_ALU) ? i_alu_ctl : ADD;
 
 assign p[7:0]  = alu_res_lo;
 assign p[15:8] = alu_res_hi;
 assign mem_addr = mem_op_addr;
-assign mem_wdata = s1;
+assign mem_wdata = sdst;
 assign mem_data_in = mem_wdata;
 assign mem_op_write = mode_W;
-assign mem_is_write = mem_op_write;
+assign mem_is_write = mode_MEM & mem_op_write;
 assign mem_start = mem_op_start;
 assign mem_rdata = mem_data_out;
 
@@ -199,6 +226,29 @@ assign deb_re = re;
 assign deb_b1 = b1;
 assign deb_b2 = b2;
 assign deb_pc = pc;
+
+assign deb_s1 = s1;
+assign deb_s2 = s1;
+assign deb_m = m;
+assign deb_m_lo = m_lo;
+assign deb_m_hi = m_hi;
+assign deb_w_lo = w_lo;
+assign deb_w_hi = w_hi;
+assign deb_alpha_lo = alpha_lo;
+assign deb_alpha_hi = alpha_hi;
+assign deb_beta_lo = beta_lo;
+assign deb_beta_hi = beta_hi;
+assign deb_alu_inc = alu_inc;
+assign deb_alu_ctl = alu_ctl;
+assign deb_alu_res_lo = alu_res_lo;
+assign deb_alu_res_hi = alu_res_hi;
+assign deb_alu_flags = alu_flags;
+assign deb_p = p;
+assign deb_inst_done = state == STATE_WRAPUP;
+
+assign deb_fn = fnext;
+assign deb_mn = mnext;
+assign deb_rn = rnext;
 
 // ============================================================
 // HELPER FUNCTIONS
@@ -233,7 +283,8 @@ endfunction
 function [7:0] select_w_lo();
 	case (state)
 		STATE_EXEC:		select_w_lo = i_word;
-		STATE_FETCH_HI: select_w_lo = 8'd2;
+		// STATE_FETCH_HI: select_w_lo = 8'd2;
+		STATE_WRAPUP: select_w_lo = 8'd2;
 		default:		select_w_lo = 8'd0;
 	endcase
 endfunction
@@ -273,12 +324,16 @@ always @(posedge clk) begin
 			state <= STATE_FETCH_LO;
 		end
 		STATE_FETCH_LO: begin
-			state <= STATE_WAIT_LO;
 			mem_op_addr <= p;
-			mem_op_start <= 1;
+			if (mem_op_start) begin
+				state <= STATE_WAIT_LO;
+				mem_op_start <= 0;
+			end else begin
+				mem_op_start <= 1;
+			end
 		end
 		STATE_WAIT_LO: begin
-			mem_op_start <= 0;
+			// mem_op_start <= 0;
 			if (mem_busy) begin
 				state <= STATE_WAIT_LO;
 			end else begin
@@ -288,11 +343,15 @@ always @(posedge clk) begin
 		end
 		STATE_FETCH_HI: begin
 			mem_op_addr <= p;
-			mem_op_start <= 1;
-			state <= STATE_WAIT_HI;
+			if (mem_op_start) begin
+				state <= STATE_WAIT_HI;
+				mem_op_start <= 0;
+			end else begin
+				mem_op_start <= 1;
+			end
 		end
 		STATE_WAIT_HI: begin
-			mem_op_start <= 0;
+			// mem_op_start <= 0;
 			if (mem_busy) begin
 				state <= STATE_WAIT_HI;
 			end else begin
@@ -340,6 +399,7 @@ always @(posedge clk) begin
 			end
 		end
 		STATE_WRAPUP: begin
+			state <= STATE_FETCH_LO;
 			if (!mode_JMP | ~any_flag_matches) begin
 				pc <= mnext;
 			end
@@ -351,7 +411,6 @@ always @(posedge clk) begin
 					3: r3 <= mem_rdata;
 				endcase
 			end
-			state <= STATE_FETCH_LO;
 		end
 	endcase
 	end

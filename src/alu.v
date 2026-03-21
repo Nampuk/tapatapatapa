@@ -1,5 +1,5 @@
 
-module alu #(parameter WIDTH = 16) (
+module alu #(parameter WIDTH = 8) (
 	input  wire  [2:0] ctl,
 	input  wire [WIDTH-1:0] a,
 	input  wire [WIDTH-1:0] b,
@@ -42,14 +42,20 @@ wire gt_flag = ~lt_flag & a != b;
 wire eq_flag = a == b;
 wire carry_flag;
 
+wire [8:0] _a = {1'b0, a};
+wire [8:0] _b = {1'b0, b};
+wire [8:0] normal_sum = increment ? (_a + _b + 1) : (_a + _b);
+
 assign flags[3:0] = {carry_flag, gt_flag, eq_flag, lt_flag };
 
 function logic [MSB:0] alu_calc();
 	case(ctl)
 		AND : alu_calc = a & b;
 		NOT : alu_calc =   ~a;
-		ADD : alu_calc = increment ? (a + b + 1) : (a + b);
-		SUB : alu_calc = a + negative(b);
+		// ADD : alu_calc = increment ? (a + b + 1) : (a + b);
+		// SUB : alu_calc = a + negative(b);
+		ADD : alu_calc = normal_sum[7:0];
+		SUB : alu_calc = a - b;
 		OR  : alu_calc = a | b;
 		XOR : alu_calc = a ^ b;
 		SHL : alu_calc = { a[MSB-1:0], 1'b0 };
@@ -61,8 +67,9 @@ function logic alu_carry();
 	case(ctl)
 		AND : alu_carry = 1'b0;
 		NOT : alu_carry = 1'b0;
-		ADD : alu_carry = (a[MSB] & b[MSB] & ~res[MSB]) | (~a[MSB] & ~b[MSB] & res[MSB]); // two negative becomes positive | two positive becomes negative
-		SUB : alu_carry = (a[MSB] & ~b[MSB] & ~res[MSB]) | (~a[MSB] & b[MSB] & res[MSB]); // negative - positive becomes positive | positive - negative becomes negative
+		ADD, SUB: alu_carry = normal_sum[8];
+		// ADD : alu_carry = (a[MSB] & b[MSB] & ~res[MSB]) | (~a[MSB] & ~b[MSB] & res[MSB]); // two negative becomes positive | two positive becomes negative
+		// SUB : alu_carry = (a[MSB] & ~b[MSB] & ~res[MSB]) | (~a[MSB] & b[MSB] & res[MSB]); // negative - positive becomes positive | positive - negative becomes negative
 		OR  : alu_carry = 1'b0;
 		XOR : alu_carry = (a & b) != 0;
 		SHL : alu_carry = a[MSB];
