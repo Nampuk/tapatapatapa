@@ -1,4 +1,7 @@
 
+#show table.cell: set align(horizon)
+// #show table: set align(horizon)
+
 #let from-columns(..lists) = {
   return array.zip(..lists).flatten()
 }
@@ -63,7 +66,7 @@
 )
 
 #let regs = (
-  ([000], [RZ], sym.checkmark, sym.checkmark, [1], [Always reads $0_16$ or $0_8$]),
+  ([000], [R0], sym.checkmark, sym.checkmark, [1], [General Purpose register]),
   ([001], [R1], sym.checkmark, sym.crossmark, [1], [General Purpose register]),
   ([010], [R2], sym.checkmark, sym.crossmark, [1], [General Purpose register]),
   ([011], [R3], sym.checkmark, sym.crossmark, [1], [General Purpose register]),
@@ -115,76 +118,79 @@
   let cells = args.pos().map(cellify)
   // assert(box_count == op_bits, message: "Expected 16 bits, but obtained: " + repr(box_count) + " | " + repr(args))
 
-  table(rows: (auto, .2em), columns: op_bits, stroke:none, row-gutter: 0.1em, column-gutter:0.2em, ..cells, ..range(0, op_bits).map(_ => table.cell(fill:black.lighten(60%), [])) )
+  set table(align: horizon+center)
+  table(rows: (auto, .2em), columns: range(op_bits).map(_ => 1fr), stroke:none, row-gutter: 0.1em, column-gutter:0.2em, ..cells, ..range(0, op_bits).map(_ => table.cell(fill:black.lighten(60%), [])) )
 }
 #let opbits(size: 1, fill: gray, ..bits) = {
   let cont(x) = if (type(x) == int) { [#x] } else {x};
   bits.pos().map(b => table.cell(colspan: size, fill: fill.lighten(60%), cont(b)))
 }
 
+#let (dst, src1, src2, w12, w8, o8, o6, flags) = (emph[dst], emph[src_1], emph[src_2], emph[word_12], emph[word_8], emph[offset_8], emph[offset_6], [\<flags\>],)
+
+#let (ALU, MEM, BTH) = ([ALU], [MEM], [ALU \ MEM])
+#let opdst  = table.cell(colspan: 2, align: horizon, fill: color.teal.lighten(60%), text(size: .8em)[DST])
+#let opsrc1 = table.cell(colspan: 2, align: horizon, fill: green.lighten(60%), text(size: .8em)[SRC#sub[1]])
+#let opsrc2 = table.cell(colspan: 2, align: horizon, fill: green.lighten(60%), text(size: .8em)[SRC#sub[2]])
+#let alu_ctl = opbits(size: 3, fill: orange, [CTL]).first()
+#let alu_inc = opbits(fill: orange, [I]).first()
+#let reg_mem = opbits(fill: orange, [M]).first()
+#let mem_wrt = opbits(fill: orange, [W]).first()
+
+// #let dc(n) = opbits(size: n, fill: black, [---]).first()
+#let dc(n) = { range(n).map(_ => opbits(fill: black, [--]).first()) }
+#let v0 = opbits(fill: orange, [0]).first()
+#let v1 = opbits(fill: orange, [1]).first()
+#let word8 = opbits(size: 8, fill: orange, [8-Bit WORD]).first()
+#let offset6 = opbits(size: 6, fill:orange, [6-Bit OFF]).first()
+
+#let op(pseudo: false, x, xs) = { if not pseudo {strong(x)} else { x }; [ #xs ] }
+
+#let mode = (
+  ALU: opbits(0, 0), // any ALU operation
+  REG: opbits(0, 1), // Moving immediate data into registers (optionally between registers)
+  MEM: opbits(0, 1), // Memory (load/store) operations absolute and relative to the stack
+  JMP: opbits(1, 1), // Operations changing control flow
+)
+#let aluctl = (
+  AND: opbits(fill: orange, 0, 0, 0),
+   OR: opbits(fill: orange, 0, 0, 1),
+  ADD: opbits(fill: orange, 0, 1, 0),
+  SUB: opbits(fill: orange, 0, 1, 1),
+  XOR: opbits(fill: orange, 1, 0, 0),
+  NOT: opbits(fill: orange, 1, 0, 1),
+  SHL: opbits(fill: orange, 1, 1, 0),
+  SHR: opbits(fill: orange, 1, 1, 1),
+)
+
+// (id: [], asm: [], code: [], dst: [], src: [], info: []),
+#let operations = (
+  _and:   (id: "and"  , asm: op[and][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.AND, 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
+  _or:    (id: " or"  , asm: op[ or][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.OR , 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
+  _add:   (id: "add"  , asm: op[add][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.ADD, 0), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow]),
+  _add_c: (id: "add.c", asm: op[add.c][#dst #src1], code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.ADD, 1), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow; Increments by 1 if $C$ was set before ]),
+  _sub:   (id: "sub"  , asm: op[sub][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.SUB, 0), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow]),
+  _xor:   (id: "xor"  , asm: op[xor][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.XOR, 0), dst: [#ALU], src: [#ALU], info: [Sets the $C$ flag if any bit is 1 in both sources]),
+  _not:   (id: "not"  , asm: op[not][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.NOT, 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
+  _shl:   (id: "shl"  , asm: op[shl][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.SHL, 0), dst: [#ALU], src: [#ALU], info: [$C$ = LSB]),
+  _shr:   (id: "shr"  , asm: op[shr][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.SHR, 0), dst: [#ALU], src: [#ALU], info: [$C$ = MSB]),
+
+  _add_i: (id: "add.i", asm: op[add.i][#dst #src1 #w8], code: opcode(..mode.REG, opdst, 0, 0, opsrc1, word8), dst: [#ALU], src: [#ALU], info: [Add immediate word to register]),
+  _add_m: (id: "add.m", asm: op[add.m][#dst #src1 #w8], code: opcode(..mode.REG, opdst, 0, 1, opsrc1, word8), dst: [#MEM], src: [#MEM], info: [Copy value from MEM register]),
+
+  _load:  (id: "load" , asm: op[load][#dst #src1 #w8]   , code: opcode(..mode.MEM, opdst, 1, 0, opsrc1, word8)      , dst: [#ALU], src: [#MEM], info: [Load the value at $#src1 + #w8$ into #dst (Sign extended)]),
+  _store: (id: "store", asm: op[store][#dst #src1 #w8]  , code: opcode(..mode.MEM, opdst, 1, 1, opsrc1, word8)      , dst: [#ALU], src: [#MEM], info: [Store the value from #dst into $#src1 + #w8$ (Sign extended)]),
+
+  _jmp: (id: "jmp", asm: op[jmp][#flags #dst #w8]   , code: opcode(..mode.JMP, ..opbits(fill:yellow, [C], [>], [=], [<]), opsrc1, word8), dst: [   ], src: [#MEM], info: [If any of the given flags is set, jumps to #dst + #w8]),
+)
+#let inst = operations.pairs().map(p => {let (k, v) =  p; (k, v.values().slice(1))}).to-dict()
+
+#pagebreak()
+
 // #figure(caption: [Available Instructions], [
 #[
   #show table.cell.where(y: 0): strong
   #show table.cell.where(x: 1): set align(center)
-  #let (dst, src1, src2, w12, w8, o8, o6, flags) = (emph[dst], emph[src_1], emph[src_2], emph[word_12], emph[word_8], emph[offset_8], emph[offset_6], [\<flags\>],)
-
-  #let (ALU, MEM, BTH) = ([ALU], [MEM], [ALU \ MEM])
-  #let opdst  = table.cell(colspan: 2, align: horizon, fill: color.teal.lighten(60%), text(size: .8em)[DST])
-  #let opsrc1 = table.cell(colspan: 2, align: horizon, fill: green.lighten(60%), text(size: .8em)[SRC#sub[1]])
-  #let opsrc2 = table.cell(colspan: 2, align: horizon, fill: green.lighten(60%), text(size: .8em)[SRC#sub[2]])
-
-  // #let dc(n) = opbits(size: n, fill: black, [---]).first()
-  #let dc(n) = { range(n).map(_ => opbits(fill: black, [--]).first()) }
-  #let v0 = opbits(fill: orange, [0]).first()
-  #let v1 = opbits(fill: orange, [1]).first()
-  #let word8 = opbits(size: 8, fill: orange, [8-Bit WORD]).first()
-  // #let offset6 = table.cell(colspan: 6, fill: orange.lighten(60%), [6-Bit OFF])
-  #let offset6 = opbits(size: 6, fill:orange, [6-Bit OFF]).first()
-
-  #let op(pseudo: false, x, xs) = { if not pseudo {strong(x)} else { x }; [ #xs ] }
-
-  #let mode = (
-    ALU: opbits(0, 0), // any ALU operation
-    REG: opbits(0, 1), // Moving immediate data into registers (optionally between registers)
-    MEM: opbits(0, 1), // Memory (load/store) operations absolute and relative to the stack
-    JMP: opbits(1, 1), // Operations changing control flow
-  )
-  #let aluctl = (
-    AND: opbits(fill: orange, 0, 0, 0),
-     OR: opbits(fill: orange, 0, 0, 1),
-    ADD: opbits(fill: orange, 0, 1, 0),
-    SUB: opbits(fill: orange, 0, 1, 1),
-    XOR: opbits(fill: orange, 1, 0, 0),
-    NOT: opbits(fill: orange, 1, 0, 1),
-    SHL: opbits(fill: orange, 1, 1, 0),
-    SHR: opbits(fill: orange, 1, 1, 1),
-  )
-
-  // (id: [], asm: [], code: [], dst: [], src: [], info: []),
-  #let operations = (
-    _and:   (id: "and"  , asm: op[and][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.AND, 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
-    _or:    (id: " or"  , asm: op[ or][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.OR , 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
-    _add:   (id: "add"  , asm: op[add][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.ADD, 0), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow]),
-    _add_c: (id: "add.c", asm: op[add.c][#dst #src1], code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.ADD, 1), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow; Increments by 1 if $C$ was set before ]),
-    _sub:   (id: "sub"  , asm: op[sub][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.SUB, 0), dst: [#ALU], src: [#ALU], info: [$C$ = Overflow]),
-    _xor:   (id: "xor"  , asm: op[xor][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2,  ..aluctl.XOR, 0), dst: [#ALU], src: [#ALU], info: [Sets the $C$ flag if any bit is 1 in both sources]),
-    _not:   (id: "not"  , asm: op[not][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.NOT, 0), dst: [#ALU], src: [#ALU], info: [$C$ = 0]),
-    _shl:   (id: "shl"  , asm: op[shl][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.SHL, 0), dst: [#ALU], src: [#ALU], info: [$C$ = LSB]),
-    _shr:   (id: "shr"  , asm: op[shr][#dst #src1]  , code: opcode(..mode.ALU, opdst, ..dc(2), opsrc1, ..dc(2), ..dc(2), ..aluctl.SHR, 0), dst: [#ALU], src: [#ALU], info: [$C$ = MSB]),
-
-    _add_i: (id: "add.i", asm: op[add.i][#dst #src1 #w8], code: opcode(..mode.REG, opdst, 0, 0, opsrc1, word8), dst: [#ALU], src: [#ALU], info: [Add immediate word to register]),
-    _add_m: (id: "add.m", asm: op[add.m][#dst #src1 #w8], code: opcode(..mode.REG, opdst, 0, 1, opsrc1, word8), dst: [#MEM], src: [#MEM], info: [Copy value from MEM register]),
-
-    _load:  (id: "load" , asm: op[load.i][#dst #src1 #w8]   , code: opcode(..mode.MEM, opdst, 1, 0, opsrc1, word8)      , dst: [#ALU], src: [#MEM], info: [Load the value at $#src1 + #w8$ into #dst (Sign extended)]),
-    _store: (id: "store", asm: op[store.i][#dst #src1 #w8]  , code: opcode(..mode.MEM, opdst, 1, 1, opsrc1, word8)      , dst: [#ALU], src: [#MEM], info: [Store the value from #dst into $#src1 + #w8$ (Sign extended)]),
-
-    _jmp: (id: "jmp", asm: op[jmp][#flags #dst #w8]   , code: opcode(..mode.JMP, ..opbits(fill:yellow, [C], [>], [=], [<]), opsrc1, word8), dst: [   ], src: [#MEM], info: [If any of the given flags is set, jumps to #dst + #w8]),
-    // _cmp_a:  (id: "cmp.a", asm: op[cmp.a][#src1 #src2], code: opcode(..mode.JMP, 0, 0, dc(3), opsrc1, opsrc2, dc(3))                    , dst: [   ], src: [   ], info: [   ]),
-    // _cmp_p:  (id: "cmp.p", asm: op[cmp.p][#src1 #src2], code: opcode(..mode.JMP, 0, 0, dc(3), opsrc1, opsrc2, dc(3))                    , dst: [   ], src: [   ], info: [   ]),
-    // _cmp_m:  (id: "cmp.m", asm: op[cmp.m][#src1 #src2], code: opcode(..mode.JMP, 0, 0, dc(3), opsrc1, opsrc2, dc(3))                    , dst: [   ], src: [   ], info: [   ]),
-  )
-  #let inst = operations.pairs().map(p => {let (k, v) =  p; (k, v.values().slice(1))}).to-dict()
-  #pagebreak()
 
   #table(columns: (auto, 40%, auto, auto, auto),
   table.header[Pseudo Assembler][Opcode][DST][SRC][Additional Info],
@@ -224,27 +230,94 @@
     operations._shr,
   )
 
-  #pagebreak()
-
-  // #table(columns: (auto, 40%), stroke: none,
-  // table.header[][],
-  //   ..inst_with_immediates.map(v => (v.id, v.code)).flatten(),
-  //   // table.hline(),
-  //   ..inst_with_src2.map(v => (v.id, v.code)).flatten(),
-  // )
-
-  #table(align: alignment.horizon, columns: (auto, 40%), stroke: none, [], [], ..(
-    operations._load,
-    operations._store,
-    operations._add_i,
-    operations._add_m,
-  ).map(v => (v.id, v.code)).flatten())
-
-  #pagebreak()
-  #table(align: center, columns: 40%, stroke: none, ..operations.values().map(v => v.code))
 
 ]
 // )
+
+#pagebreak()
+
+#table(columns: 3, stroke: none,
+  [], table.vline(), [Instruction], table.vline(), [Info],
+  table.hline(),
+  [Bit], opcode(..range(16).rev()), [$b_i$],
+  [Type: ALU], opcode(0, 0, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2, alu_ctl, alu_inc), [I = $+1$ if CF set],
+  [Type: REG], opcode(0, 1, opdst, 0, reg_mem, opsrc1, word8), [MEM register, or ALU register if #overline[M]],
+  [Type: MEM], opcode(0, 1, opdst, 1, mem_wrt, opsrc1, word8), [W $->$ write, #overline[W] $->$ read],
+  [Type: JMP], opcode(1, 1, opdst, ..opbits(fill:yellow, [C], [>], [=], [<]), word8), [],
+)
+
+#let msrc = math.italic("src")
+#let msext  = $italic("ff")_8$
+#let mzero  = $0_8$
+#let nand = $#h(.2em)#math.overline($and$)#h(.2em)$
+#let wor = $#h(.2em)or#h(.2em)$
+#let wand = $#h(.2em)and#h(.2em)$
+#let win = $#h(.2em)in#h(.2em)$
+#let mPC = math.italic[PC]
+#let mmem = math.italic[mem]
+
+#let is_alu = $b_15 nand b_14$
+#let not_is_alu = $b_15 wor b_14$
+// #let exec_states = ${q_"exec", q_"wait_mem"}$
+#let exec_states = ${q_"exec"}$
+#let read_inst_hi = ${q_"fetch_hi", q_"wait_hi"}$
+#let motherwise = "otherwise"
+
+// #show table.cell: it => rect(stroke: gray.transparentize(50%), fill: gray.transparentize(80%), it)
+
+#table(inset: .8em, columns: 2, stroke: none,
+  table.cell(colspan:2, $Q = {
+    q_"idle",
+    q_"fetch_lo",
+    q_"wait_lo",
+    q_"fetch_hi",
+    q_"wait_hi",
+    q_"exec",
+    q_"wait_mem",
+    q_"wrapup"
+  }$),
+
+  $s_1 = msrc_1$, $s_2 = msrc_2$,
+  table.cell(rowspan:2, $m_"lo,hi" = cases(msrc_1 &"," q in {q_"exec", q_"wait_mem"} and not"JMP", italic("dst") &"," q in {q_"exec", q_"wait_mem"} and "JMP", mPC &"," motherwise)$),
+  $w_"lo" = cases(b_7 dots.h b_0 &"," q = #exec_states, 2_8 &"," q = q_"fetch_hi", mzero &"," motherwise)$,
+  $w_"hi" = cases(msext &"," b_7 and q = #exec_states, mzero &"," motherwise)$,
+  table.hline(),
+  $alpha_"lo" = cases(s_1 &"," #is_alu wand q = q_"exec", m_"lo" &"," #motherwise)$, $beta_"lo" = cases(s_2 &"," #is_alu wand q = q_"exec", w_"lo" &"," #motherwise)$,
+  $alpha_"hi" = m_"hi"$ , $beta_"hi" = w_"hi"$,
+  $mmem_"addr" = p_"lo,hi"$, $mmem_"wdata" = s_1$,
+  table.hline(),
+  $r' = Sigma_"lo"$, $"ALU"_"inc" = "I" and "ALU"$,
+  $m' = Sigma_"lo,hi"$, table.cell(rowspan:2, $"ALU"_"ctl" = cases("CTL" &"," "ALU", "ADD" &"," "otherwise")$),
+  $f' = "ALU"_"flags"$,
+  table.hline(),
+
+  table.cell(colspan: 2, $q = q_"exec" cases(
+    "ALU" &--> R_(msrc_1) := r',
+    "REG" and not"M" &--> { R_(msrc_1) := r', F := f' },
+    "REG" and "M" &-->  R_(msrc_1) := r',
+    "JMP" and ["any masked flag is set in F"] &-->  mPC := m',
+  )$),
+
+  table.cell(colspan: 2, $q = q_"wrapup" cases(
+    "ALU" or "REG" &--> { mPC := m' = mPC+2 },
+    "MEM" &--> { mPC := m' = mPC+2, R_(msrc_1) := mmem_"rdata" },
+    "JMP" and not["any masked flag is set in F"] &--> { mPC := m' = mPC+2 }
+  )$),
+
+  // table.cell(colspan:2, $$),
+)
+
+#table(align: alignment.horizon, columns: (auto, 40%), stroke: none, [], [], ..(
+  operations._load,
+  operations._store,
+  operations._add_i,
+  operations._add_m,
+).map(v => (v.id, v.code)).flatten())
+
+#pagebreak()
+#table(align: center, columns: 40%, stroke: none, ..operations.values().map(v => v.code))
+
+
 
 
   // op(pseudo: true)[cmp][#src1 #src2], opcode(..mode.ALU, ..opbits(0, 0, 0), opsrc1, opsrc2, dc(3)), [Compares src_1 with src_2 and sets the #flags register accordingly],
