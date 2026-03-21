@@ -71,6 +71,19 @@ localparam
 	STATE_WAIT_MEM = 3'd6,
 	STATE_WRAPUP   = 3'd7;
 //
+localparam
+	R0 = 2'd0,  // r0
+	R1 = 2'd1,  // r1
+	R2 = 2'd2,  // r2
+	R3 = 2'd3,  // r3
+	Re  = 2'd0, // r0
+	B1 = 2'd1, // b1
+	B2 = 2'd2, // b2
+	PC = 2'd3, // b3
+	W = 1'b1,   // write
+	R = 1'b0,   // read
+	GR = 1'b0,  // general purpose register
+	MR = 1'b1;  // memory register
 
 reg clk;
 reg rst_n;

@@ -70,6 +70,19 @@ localparam
 	STATE_EXEC     = 3'd5,
 	STATE_WAIT_MEM = 3'd6,
 	STATE_WRAPUP   = 3'd7;
+localparam
+	R0 = 2'd0,  // r0
+	R1 = 2'd1,  // r1
+	R2 = 2'd2,  // r2
+	R3 = 2'd3,  // r3
+	Re  = 2'd0, // r0
+	B1 = 2'd1, // b1
+	B2 = 2'd2, // b2
+	PC = 2'd3, // b3
+	W = 1'b1,   // write
+	R = 1'b0,   // read
+	GR = 1'b0,  // general purpose register
+	MR = 1'b1;  // memory register
 //
 
 reg clk;
@@ -252,14 +265,14 @@ end
 initial begin
 	rst_n = 1;
 
-	{memory[ 1], memory[ 0]} = ireg(2, 0, 0, 'hff); // read lo
-	{memory[ 3], memory[ 2]} = ireg(3, 0, 0, 'hff); // read hi
-	{memory[ 5], memory[ 4]} = ireg(1, 0, 0, 'hff); // read r0 from Re + 4
-	{memory[ 7], memory[ 6]} = ireg(0, 0, 0, 'hff); // read r1 from Re - 4
-	{memory[ 9], memory[ 8]} = ireg(1, 1, 0, 'hf1); // read r1 from Re - 4
-	{memory[11], memory[10]} = ireg(2, 1, 1, 'h0f); // read r1 from Re - 4
-	{memory[13], memory[12]} = ireg(0, 1, 3, 'h70); // read r1 from Re - 4
-	{memory[15], memory[14]} = ireg(0, 1, 1, 'h04); // read r1 from Re - 4
+	{memory[ 1], memory[ 0]} = ireg(R2, GR, R0, 'hff); // read lo
+	{memory[ 3], memory[ 2]} = ireg(R3, GR, R0, 'hff); // read hi
+	{memory[ 5], memory[ 4]} = ireg(R1, GR, R0, 'hff); // read r0 from Re + 4
+	{memory[ 7], memory[ 6]} = ireg(R0, GR, R0, 'hff); // read r1 from Re - 4
+	{memory[ 9], memory[ 8]} = ireg(B1, MR, Re, 'hf1); // read r1 from Re - 4
+	{memory[11], memory[10]} = ireg(B2, MR, B1, 'h0f); // read r1 from Re - 4
+	{memory[13], memory[12]} = ireg(Re, MR, PC, 'h70); // read r1 from Re - 4
+	{memory[15], memory[14]} = ireg(Re, MR, B1, 'h04); // read r1 from Re - 4
 
 	$display("I=%h", {memory[1], memory[0]});
 	while (cpu_pc < 16) begin
