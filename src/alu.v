@@ -48,7 +48,7 @@ function logic [MSB:0] alu_calc();
 	case(ctl)
 		AND : alu_calc = a & b;
 		NOT : alu_calc =   ~a;
-		ADD : alu_calc = increment ? (a + b + '1) : (a + b);
+		ADD : alu_calc = increment ? (a + b + 1) : (a + b);
 		SUB : alu_calc = a + negative(b);
 		OR  : alu_calc = a | b;
 		XOR : alu_calc = a ^ b;
