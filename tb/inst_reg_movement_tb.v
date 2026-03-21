@@ -261,21 +261,6 @@ initial begin
 	{memory[13], memory[12]} = ireg(0, 1, 3, 'h70); // read r1 from Re - 4
 	{memory[15], memory[14]} = ireg(0, 1, 1, 'h04); // read r1 from Re - 4
 
-	// {memory[ 1], memory[ 0]} = ireg(2, 0, 0, 'hfe); // read lo
-	// {memory[ 3], memory[ 2]} = ireg(3, 0, 0, 'hfe); // read hi
-	// {memory[ 5], memory[ 4]} = imem(0, 0, 0, 'h04); // read r0 from Re + 4
-	// {memory[ 7], memory[ 6]} = imem(1, 0, 0, 'hfc); // read r1 from Re - 4
-	// {memory[ 9], memory[ 8]} = ialu(2, 0, 1, XOR, 0); // r1 = r0 xor r1
-	// {memory[11], memory[10]} = ialu(1, 1, 3,  OR, 0); // r2 = r1 or r3
-	// {memory[13], memory[12]} = ialu(0, 0, 0, XOR, 0); // clear r0
-	// {memory[15], memory[14]} = ireg(1, 1, 0, 'h04); // move Re to b1 + 4
-	// {memory[17], memory[16]} = imem(2, 1, 1, 'h00); // store r2 to b1 + 0
-	// {memory[19], memory[18]} = ireg(0, 1, 1, 'h00); // move b1 to Re
-
-	memory[16'hfe80 - 4] = 8'b1010; // 10 a
-	memory[16'hfe80 + 4] = 8'b1001; //  9 9
-	// 83
-
 	$display("I=%h", {memory[1], memory[0]});
 	while (cpu_pc < 16) begin
 		#1;
