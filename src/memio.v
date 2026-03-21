@@ -1,21 +1,21 @@
 
 module memio (
-	input wire clk,
-	input wire rst_n,
+	input clk,
+	input rst_n,
 
 	// External SPI interface
-	input  wire spi_miso,
-    output wire spi_select,
-    output wire spi_clk_out,
-    output wire spi_mosi,
+	input  spi_miso,
+    output spi_select,
+    output spi_clk_out,
+    output spi_mosi,
 
 	///
-	input  wire [15:0] addr_in,
-	input  wire [7:0]  data_in,
-	input  wire is_write,
-	input  wire start,
-	output wire [7:0] data_out,
-	output wire busy
+	input  [15:0] addr_in,
+	input  [7:0]  data_in,
+	input         is_write,
+	input         start,
+	output [7:0]  data_out,
+	output        busy
 );
 
 spi_ram_controller #(.DATA_WIDTH_BYTES(1), .ADDR_BITS(16)) spi_controller (
