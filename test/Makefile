@@ -6,7 +6,7 @@ SIM ?= icarus
 FST ?= -fst # Use more efficient FST format
 TOPLEVEL_LANG ?= verilog
 SRC_DIR = $(PWD)/../src
-PROJECT_SOURCES = alu.v alu_ext.v tt_um_nampukk_top.v adder.v
+PROJECT_SOURCES = tt_um_nampukk_top.v memio.v spi_ram_controller.v processor.v idecoder.v alu_ext.v alu.v adder.v
 
 ifneq ($(GATES),yes)
 
@@ -33,8 +33,8 @@ endif
 COMPILE_ARGS 		+= -I$(SRC_DIR)
 
 # Include the testbench sources:
-VERILOG_SOURCES += $(PWD)/tb.v
-TOPLEVEL = tb
+VERILOG_SOURCES += $(PWD)/inst_alu_tb.v
+TOPLEVEL = inst_alu_tb
 
 # List test modules to run, separated by commas and without the .py suffix:
 COCOTB_TEST_MODULES = test
