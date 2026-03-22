@@ -9,8 +9,8 @@ module processor (
 	output        mem_start,   //
 	input  [7:0]  mem_data_out,//
 	input         mem_busy,    //
-	// debug interface
 
+	// debug interface
 	output [3:0]  deb_flags,
 	output [15:0] deb_current_instruction,
 	output [2:0]  deb_state,
