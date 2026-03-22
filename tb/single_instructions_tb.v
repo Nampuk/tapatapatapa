@@ -4,7 +4,7 @@ function [15:0] ialu(input [1:0] dst, input [1:0] src1, input [1:0] src2, input 
 	// ialu = { 2'b00, dst, 2'b00, src1, 2'b00, src2, ctl, inc };
 	ialu[15:14] = 0;
 	ialu[13:12] = dst;
-	ialu[11:10] = 0;
+	ialu[11:10] = 3;
 	ialu[9:8] = src1;
 	ialu[7:6] = 0;
 	ialu[5:4] = src2;
@@ -118,10 +118,11 @@ always @(posedge clk) begin
 		busy <= 0;
 		if (mem_write) begin
 			memory[mem_addr_in] <= mem_data_in;
+			$display("writing mem[%h] := %h", mem_addr_in, mem_data_in);
 			// memory[mem_addr_in[15:1]][(8 * mem_addr_in[0]) +: 8] <= mem_data_in;
 		end else begin
 			data_out <= memory[mem_addr_in];
-			// $display("reading mem[%h] = %h", mem_addr_in, memory[mem_addr_in]);
+			$display("reading mem[%h] = %h", mem_addr_in, memory[mem_addr_in]);
 			// data_out <= memory[mem_addr_in[15:1]][(8 * mem_addr_in[0]) +: 8];
 		end
 	end
@@ -137,6 +138,8 @@ end
 wire [3:0]  cpu_flags;
 wire [15:0] cpu_inst;
 wire [2:0]  cpu_state;
+wire [3:0]  cpu_flag_mask;
+wire        cpu_any_flag_matches;
 wire [7:0]  cpu_r0;
 wire [7:0]  cpu_r1;
 wire [7:0]  cpu_r2;
@@ -169,6 +172,10 @@ wire [7:0] cpu_alu_res_hi;
 wire [15:0] cpu_alu_res; assign cpu_alu_res[7:0] = cpu_alu_res_lo; assign cpu_alu_res[15:8] = cpu_alu_res_hi;
 wire [3:0] cpu_alu_flags;
 wire [15:0] cpu_p;
+wire       cpu_next_inst;
+wire [7:0]  cpu_rnext;
+wire [15:0] cpu_mnext;
+wire [3:0]  cpu_fnext;
 
 processor proc (
     .clk(clk),      // clock
@@ -185,6 +192,8 @@ processor proc (
 	.deb_flags(cpu_flags),
 	.deb_current_instruction(cpu_inst),
 	.deb_state(cpu_state),
+	.deb_flag_mask(cpu_flag_mask),
+	.deb_any_flag_matches(cpu_any_flag_matches),
 	//
 	.deb_r0(cpu_r0),
 	.deb_r1(cpu_r1),
@@ -214,7 +223,11 @@ processor proc (
 	.deb_alu_res_lo(cpu_alu_res_lo),
 	.deb_alu_res_hi(cpu_alu_res_hi),
 	.deb_alu_flags(cpu_alu_flags),
-	.deb_p(cpu_p)
+	.deb_inst_done(cpu_next_inst),
+	.deb_p(cpu_p),
+	.deb_rn(cpu_rnext),
+	.deb_mn(cpu_mnext),
+	.deb_fn(cpu_fnext)
 );
 
 // ============================================================
@@ -233,35 +246,60 @@ initial begin
 end
 
 // logic [15:0]
-
+wire [15:0] pc_inst = {memory[cpu_pc+1], memory[cpu_pc]};
 always @(cpu_state) begin
-		$display("I=%h state=%d reg=[%h %h %h %h] m=[%h %h %h %h] | s1=%h s2=%h m=%h w=%h | a=%h b=%h [%b] +%d | p=%h wa=%h wd=%h wr=%b ws=%b(%b) rd=%h",
-			cpu_inst, cpu_state, cpu_r0, cpu_r1, cpu_r2, cpu_r3, cpu_re, cpu_b1, cpu_b2, cpu_pc,
-			cpu_s1, cpu_s2, cpu_m, cpu_w,
-			cpu_alpha, cpu_beta, cpu_alu_ctl, cpu_alu_inc,
-			cpu_p, addr_in, data_in, is_write, start, busy, data_out);
+	$display("[%h]@%d I=%h state=%d reg=[%h %h %h %h] m=[%h %h %h %h] | s1=%h s2=%h m=%h w=%h | a=%h b=%h [%b] +%d | p=%h (%b) adr=%h wd=%h wr=%b ws=%b(%b) rd=%h | r'=%h m'=%h f'=%b",
+		pc_inst, cpu_pc, cpu_inst, cpu_state, cpu_r0, cpu_r1, cpu_r2, cpu_r3, cpu_re, cpu_b1, cpu_b2, cpu_pc,
+		cpu_s1, cpu_s2, cpu_m, cpu_w,
+		cpu_alpha, cpu_beta, cpu_alu_ctl, cpu_alu_inc,
+		cpu_p, cpu_alu_flags, addr_in, data_in, is_write, start, busy, data_out,
+		cpu_rnext, cpu_mnext, cpu_fnext
+	);
+	if (cpu_state == 5 && (pc_inst != cpu_inst)) begin
+		$display("ERROR: OPCODE VIOLATION");
+	end
 end
+
+always @(posedge clk) begin
+	if (cpu_next_inst) begin
+		$display("================================================================================================================================================================");
+	end // ========================================
+end
+
+// wire is_
+
+logic [7:0] x = 8'b1010;
+logic [7:0] y = 8'b1001;
+logic [7:0] x_xor_y = x ^ y;
+logic [7:0] orr = x_xor_y | 8'h80;
+logic [15:0] base = 16'hfe80;
+logic [15:0] xp = base-4;
+logic [15:0] yp = base+4;
 
 initial begin
 	rst_n = 1;
 
-	{memory[1], memory[0]} = ireg(1, 0, 0, 'hff);
-	$display("I=%h", {memory[1], memory[0]});
-	// memory[0] = ireg(1, 0, 0, 'hff);
-	while (cpu_state != STATE_WRAPUP) begin
+	{memory[ 1], memory[ 0]} = ireg(R2, GR,  0, 'h80);   // r2 = 80
+	{memory[ 3], memory[ 2]} = ireg(R3, GR,  0, 'hfe);   // r3 = fe
+	{memory[ 5], memory[ 4]} = imem(R0,  R, Re, 'h04);   // r0 <- [Re + 4] (y = 9)
+	{memory[ 7], memory[ 6]} = imem(R1,  R, Re, 'hfc);   // r1 <- [Re - 4] (x = a)
+	{memory[ 9], memory[ 8]} = ireg(B1, MR, Re, 'h04);   // b1 = Re + 4 = fe84
+	{memory[11], memory[10]} = ialu(R3, R0, R1, XOR, 0); // r3 = r0 ^ r1
+	{memory[13], memory[12]} = ialu(R1, R2, R3,  OR, 0); // r1 = r2 | r3
+	{memory[15], memory[14]} = ialu(R0, R0, R0, XOR, 0); // r0 = 0
+	{memory[19], memory[18]} = imem(R2,  W, B1, 'h00);   // r2 -> [b1 + 0]
+	{memory[21], memory[20]} = ireg(Re, MR, B1, 'h00);   // re = b1
+
+	memory[xp] = 8'b1010; // 10 a
+	memory[yp] = 8'b1001; //  9 9
+
+	// 83
+
+	$display("I=%h x=%h y=%h", {memory[1], memory[0]}, x, y);
+	while (cpu_pc < 22) begin
 		#1;
 	end
-	#1;
-	while (cpu_state != STATE_WRAPUP) begin
-		#1;
-	end
-	#1;
-	while (cpu_state != STATE_WRAPUP) begin
-		#1;
-	end
-	while (cpu_state != STATE_WRAPUP) begin
-		#1;
-	end
+	$display("x=%b y=%b z=%b or=%b mx=%b my=%b", x, y, x_xor_y, orr, memory[xp], memory[yp]);
 	$finish(0);
 end
 

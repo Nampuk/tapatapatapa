@@ -20,7 +20,7 @@ assign dst = instruction[13:12];
 assign src_1 = instruction[9:8];
 assign src_2 = instruction[5:4];
 assign word = instruction[7:0];
-assign flag_mask = instruction[13:10];
+assign flag_mask = instruction[11:8];
 
 endmodule
 

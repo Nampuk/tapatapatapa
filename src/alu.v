@@ -67,7 +67,8 @@ function logic alu_carry();
 	case(ctl)
 		AND : alu_carry = 1'b0;
 		NOT : alu_carry = 1'b0;
-		ADD, SUB: alu_carry = normal_sum[8];
+		ADD : alu_carry = normal_sum[8];
+		SUB : alu_carry = a < b;
 		// ADD : alu_carry = (a[MSB] & b[MSB] & ~res[MSB]) | (~a[MSB] & ~b[MSB] & res[MSB]); // two negative becomes positive | two positive becomes negative
 		// SUB : alu_carry = (a[MSB] & ~b[MSB] & ~res[MSB]) | (~a[MSB] & b[MSB] & res[MSB]); // negative - positive becomes positive | positive - negative becomes negative
 		OR  : alu_carry = 1'b0;

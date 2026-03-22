@@ -14,6 +14,8 @@ module processor (
 	output [3:0]  deb_flags,
 	output [15:0] deb_current_instruction,
 	output [2:0]  deb_state,
+	output [3:0]  deb_flag_mask,
+	output        deb_any_flag_matches,
 	//
 	output [7:0]  deb_r0,
 	output [7:0]  deb_r1,
@@ -108,6 +110,8 @@ wire mode_M;
 wire mode_W;
 
 wire any_flag_matches = (flags & i_flag_mask) != 0;
+wire alu_write_dst   = i_mode_inner[0];
+wire alu_write_flags = i_mode_inner[1];
 
 // Selectors
 wire [7:0] sdst;
@@ -195,7 +199,7 @@ assign alpha_lo = (state == STATE_EXEC) ? (mode_ALU | (mode_REG & ~mode_M) ? s1 
 assign alpha_hi = m_hi;
 assign beta_lo = (mode_ALU & state == STATE_EXEC) ? s2 : w_lo;
 assign beta_hi  = w_hi;
-assign alu_inc = (i_alu_carry & mode_ALU & (state == STATE_EXEC)) | (state == STATE_FETCH_HI);
+assign alu_inc = (i_alu_carry & flags[flag_carry] & mode_ALU & (state == STATE_EXEC)) | (state == STATE_FETCH_HI);
 assign alu_ctl = ((state == STATE_EXEC) & mode_ALU) ? i_alu_ctl : ADD;
 
 assign p[7:0]  = alu_res_lo;
@@ -204,7 +208,7 @@ assign mem_addr = mem_op_addr;
 assign mem_wdata = sdst;
 assign mem_data_in = mem_wdata;
 assign mem_op_write = mode_W;
-assign mem_is_write = mode_MEM & mem_op_write;
+assign mem_is_write = mode_MEM & mem_op_write & (state == STATE_EXEC);
 assign mem_start = mem_op_start;
 assign mem_rdata = mem_data_out;
 
@@ -216,6 +220,8 @@ assign fnext = alu_flags;
 assign deb_flags = flags;
 assign deb_current_instruction = current_instruction;
 assign deb_state = state;
+assign deb_flag_mask = i_flag_mask;
+assign deb_any_flag_matches = any_flag_matches;
 
 assign deb_r0 = r0;
 assign deb_r1 = r1;
@@ -361,13 +367,15 @@ always @(posedge clk) begin
 		end
 		STATE_EXEC: begin
 			if (mode_ALU || (mode_REG & ~mode_M)) begin
-				case (i_dst)
-					0: r0 <= rnext;
-					1: r1 <= rnext;
-					2: r2 <= rnext;
-					3: r3 <= rnext;
-				endcase
-				if (mode_ALU) begin
+				if (~mode_ALU | alu_write_dst) begin
+					case (i_dst)
+						0: r0 <= rnext;
+						1: r1 <= rnext;
+						2: r2 <= rnext;
+						3: r3 <= rnext;
+					endcase
+				end
+				if (mode_ALU & alu_write_flags) begin
 					flags <= fnext;
 				end
 			end else if (mode_REG & mode_M) begin
@@ -384,10 +392,14 @@ always @(posedge clk) begin
 				pc <= mnext;
 			end else if (mode_MEM) begin
 				mem_op_addr <= p;
-				mem_op_start <= 1;
+				if (mem_op_start) begin
+					state <= STATE_WAIT_MEM;
+					mem_op_start <= 0;
+				end else begin
+					mem_op_start <= 1;
+				end
 			end
 			if (mode_MEM) begin
-				state <= STATE_WAIT_MEM;
 			end else begin
 				state <= STATE_WRAPUP;
 			end
@@ -403,7 +415,7 @@ always @(posedge clk) begin
 			if (!mode_JMP | ~any_flag_matches) begin
 				pc <= mnext;
 			end
-			if (mode_MEM) begin
+			if (mode_MEM & ~mode_W) begin
 				case (i_dst)
 					0: r0 <= mem_rdata;
 					1: r1 <= mem_rdata;

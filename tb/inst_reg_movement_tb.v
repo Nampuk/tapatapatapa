@@ -4,7 +4,7 @@ function [15:0] ialu(input [1:0] dst, input [1:0] src1, input [1:0] src2, input 
 	// ialu = { 2'b00, dst, 2'b00, src1, 2'b00, src2, ctl, inc };
 	ialu[15:14] = 0;
 	ialu[13:12] = dst;
-	ialu[11:10] = 0;
+	ialu[11:10] = 3;
 	ialu[9:8] = src1;
 	ialu[7:6] = 0;
 	ialu[5:4] = src2;
@@ -138,6 +138,8 @@ end
 wire [3:0]  cpu_flags;
 wire [15:0] cpu_inst;
 wire [2:0]  cpu_state;
+wire [3:0]  cpu_flag_mask;
+wire        cpu_any_flag_matches;
 wire [7:0]  cpu_r0;
 wire [7:0]  cpu_r1;
 wire [7:0]  cpu_r2;
@@ -190,6 +192,8 @@ processor proc (
 	.deb_flags(cpu_flags),
 	.deb_current_instruction(cpu_inst),
 	.deb_state(cpu_state),
+	.deb_flag_mask(cpu_flag_mask),
+	.deb_any_flag_matches(cpu_any_flag_matches),
 	//
 	.deb_r0(cpu_r0),
 	.deb_r1(cpu_r1),

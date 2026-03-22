@@ -7,3 +7,7 @@ test.single_instructions:
 test.alu_ext_lo_equivalence:
 test.alu_ext:
 test.inst_reg_movement:
+test.inst_jmp:
+test.inst_jmp_self:
+test.inst_add_overflow:
+test.inst_alu:
