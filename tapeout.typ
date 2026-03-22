@@ -240,7 +240,7 @@
   [], table.vline(), [Instruction], table.vline(), [Info],
   table.hline(),
   [Bit], opcode(..range(16).rev()), [$b_i$],
-  [Type: ALU], opcode(0, 0, opdst, ..dc(2), opsrc1, ..dc(2), opsrc2, alu_ctl, alu_inc), [I = $+1$ if CF set],
+  [Type: ALU], opcode(0, 0, opdst, ..opbits(fill:yellow, [F], [D]), opsrc1, ..dc(2), opsrc2, alu_ctl, alu_inc), [I = $+1$ if CF set, F = write flags, D = write DST],
   [Type: REG], opcode(0, 1, opdst, 0, reg_mem, opsrc1, word8), [MEM register, or ALU register if #overline[M]],
   [Type: MEM], opcode(0, 1, opdst, 1, mem_wrt, opsrc1, word8), [W $->$ write, #overline[W] $->$ read],
   [Type: JMP], opcode(1, 1, opdst, ..opbits(fill:yellow, [C], [>], [=], [<]), word8), [],
@@ -317,7 +317,16 @@
 #pagebreak()
 #table(align: center, columns: 40%, stroke: none, ..operations.values().map(v => v.code))
 
-
+#table(columns: 3,
+  table.header[Done][Testbench][Purpose],
+  sym.checkmark, [single_instructions],[Mem read/write with simple ALU ops and offsets into memory],
+  sym.checkmark,   [inst_reg_movement],[mov operations],
+  sym.checkmark,            [inst_jmp],[jumping conditionally],
+  sym.checkmark,       [inst_jmp_self],[infinite loop via jumping to current position],
+  sym.checkmark,   [inst_add_overflow],[arbitrary length addition via overflow flag],
+  sym.checkmark,            [inst_alu],[ALU operations, while overwriting the registers],
+  sym.crossmark,            [inst_alu],[ALU operations, with selective overwrite of flags or DST],
+)
 
 
   // op(pseudo: true)[cmp][#src1 #src2], opcode(..mode.ALU, ..opbits(0, 0, 0), opsrc1, opsrc2, dc(3)), [Compares src_1 with src_2 and sets the #flags register accordingly],
